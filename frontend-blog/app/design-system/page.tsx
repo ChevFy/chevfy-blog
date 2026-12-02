@@ -1,25 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Moon, Sun } from "lucide-react";
 
 // ─── Theme Toggle ────────────────────────────────────────────────────────────
 
 function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    const stored = localStorage.getItem("ds-theme");
-    if (stored === "dark") {
-      document.documentElement.classList.add("dark");
-      setDark(true);
-    }
-  }, []);
+  const [dark, setDark] = useState<boolean>(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("dark"),
+  );
 
   function toggle() {
-    const html = document.documentElement;
     const next = !dark;
-    html.classList.toggle("dark", next);
-    localStorage.setItem("ds-theme", next ? "dark" : "light");
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("theme", next ? "dark" : "light");
     setDark(next);
   }
 
@@ -27,9 +23,9 @@ function ThemeToggle() {
     <button
       onClick={toggle}
       aria-label="Toggle dark mode"
-      className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white/60 hover:text-white hover:border-white/40 transition-all duration-300 text-sm"
+      className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white/60 hover:text-white hover:border-white/40 transition-all duration-300"
     >
-      {dark ? "☀" : "◑"}
+      {dark ? <Sun size={14} /> : <Moon size={14} />}
     </button>
   );
 }
@@ -140,18 +136,6 @@ function TagPill({ children }: { children: React.ReactNode }) {
     <span className="inline-flex items-center rounded-full border border-[#2E2926]/20 dark:border-[#F5F3F2]/20 text-[11px] font-medium text-[#2E2926] dark:text-[#F5F3F2] px-3 py-1 tracking-wide">
       {children}
     </span>
-  );
-}
-
-function SectionCard({ bg, darkBg, children }: { bg: string; darkBg: string; children: React.ReactNode }) {
-  return (
-    <div
-      className="rounded-2xl p-6 text-[#2E2926] dark:text-[#F5F3F2] transition-colors duration-300"
-      style={{ backgroundColor: bg }}
-    >
-      <style>{`.dark .pastel-card-${bg.replace('#', '')} { background-color: ${darkBg}; }`}</style>
-      {children}
-    </div>
   );
 }
 

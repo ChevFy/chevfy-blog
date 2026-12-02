@@ -23,7 +23,8 @@ export function AnimateIn({ children, delay = 0, className = "" }: AnimateInProp
           observer.disconnect();
         }
       },
-      { threshold: 0.08 },
+      // rootMargin fires 150px before element hits viewport bottom
+      { threshold: 0, rootMargin: "0px 0px 150px 0px" },
     );
 
     observer.observe(el);

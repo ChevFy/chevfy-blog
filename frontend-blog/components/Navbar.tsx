@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Moon, Sun, Menu, X } from "lucide-react";
 
 function ThemeToggle() {
-  // Lazy initializer reads DOM once on mount — safe inside "use client"
   const [dark, setDark] = useState<boolean>(
     () =>
       typeof document !== "undefined" &&
@@ -22,15 +22,21 @@ function ThemeToggle() {
     <button
       onClick={toggle}
       aria-label={dark ? "เปลี่ยนเป็น light mode" : "เปลี่ยนเป็น dark mode"}
-      className="w-8 h-8 rounded-full flex items-center justify-center text-[#2E2926]/50 dark:text-[#F5F3F2]/50 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] border border-[#2E2926]/12 dark:border-[#F5F3F2]/12 hover:border-[#2E2926]/30 dark:hover:border-[#F5F3F2]/30 transition-all duration-300 text-sm select-none"
+      className="w-8 h-8 rounded-full flex items-center justify-center text-[#2E2926]/50 dark:text-[#F5F3F2]/50 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] border border-[#2E2926]/12 dark:border-[#F5F3F2]/12 hover:border-[#2E2926]/30 dark:hover:border-[#F5F3F2]/30 transition-all duration-300 flex-shrink-0"
     >
-      {dark ? "☀" : "◑"}
+      {dark ? <Sun size={14} /> : <Moon size={14} />}
     </button>
   );
 }
 
+const NAV_LINKS = [
+  { href: "/blog", label: "บทความ" },
+  { href: "/tags", label: "แท็ก" },
+];
+
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     function onScroll() {
@@ -38,6 +44,15 @@ export function Navbar() {
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // close menu on route change / resize
+  useEffect(() => {
+    function onResize() {
+      if (window.innerWidth >= 640) setMenuOpen(false);
+    }
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   return (
@@ -66,13 +81,10 @@ export function Navbar() {
           </span>
         </Link>
 
-        {/* Nav links + toggle */}
-        <div className="flex items-center gap-6">
+        {/* Desktop nav */}
+        <div className="flex items-center gap-4">
           <div className="hidden sm:flex items-center gap-5">
-            {[
-              { href: "/blog", label: "บทความ" },
-              { href: "/tags", label: "แท็ก" },
-            ].map(({ href, label }) => (
+            {NAV_LINKS.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
@@ -82,9 +94,35 @@ export function Navbar() {
               </Link>
             ))}
           </div>
+
           <ThemeToggle />
+
+          {/* Mobile hamburger */}
+          <button
+            className="sm:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#2E2926]/60 dark:text-[#F5F3F2]/60 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] transition-colors duration-200"
+            aria-label={menuOpen ? "ปิดเมนู" : "เปิดเมนู"}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X size={16} /> : <Menu size={16} />}
+          </button>
         </div>
       </nav>
+
+      {/* Mobile dropdown */}
+      {menuOpen && (
+        <div className="sm:hidden border-t border-[#2E2926]/8 dark:border-[#F5F3F2]/8 bg-[#F5F3F2] dark:bg-[#1A1816] px-6 py-3 flex flex-col gap-1">
+          {NAV_LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setMenuOpen(false)}
+              className="text-sm text-[#2E2926]/70 dark:text-[#F5F3F2]/70 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] py-2 transition-colors duration-200"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
     </header>
   );
 }
