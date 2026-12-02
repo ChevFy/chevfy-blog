@@ -39,7 +39,6 @@ function ThemeToggle() {
 
 const NAV_LINKS = [
   { href: "/blog", label: "บทความ" },
-  { href: "/tags", label: "แท็ก" },
 ];
 
 export function Navbar() {

@@ -1,5 +1,10 @@
 import type { Post } from "@/components/PostCard";
 
+export interface PostDetail extends Post {
+  content: string; // markdown-like HTML string
+  readingTime: number; // minutes
+}
+
 // Unsplash images — free, no auth needed. Each URL pinned to exact photo ID.
 export const MOCK_POSTS: Post[] = [
   {
@@ -104,3 +109,153 @@ export const MOCK_POSTS: Post[] = [
 ];
 
 export const ALL_TAGS = [...new Set(MOCK_POSTS.flatMap((p) => p.tags))].sort();
+
+// Full content for 2 posts — others redirect to 404 (not yet written)
+export const POST_DETAILS: Record<string, PostDetail> = {
+  "getting-started-nextjs-15": {
+    ...MOCK_POSTS[0],
+    readingTime: 8,
+    content: `
+<h2>ทำไมถึงต้องสนใจ App Router?</h2>
+<p>ก่อนหน้านี้ Next.js ใช้ Pages Router ซึ่งทำงานด้วย <code>getServerSideProps</code> และ <code>getStaticProps</code> แต่พอ React ออก Server Components มา Vercel ก็ตัดสินใจ redesign routing ใหม่ทั้งหมดใน Next.js 13 และสมบูรณ์จริงๆ ใน v15</p>
+
+<h2>ความแตกต่างหลักๆ</h2>
+<p>ใน App Router ทุก component เป็น <strong>Server Component by default</strong> ต่างจาก Pages Router ที่ทุกอย่างรันบน client ถ้าอยากให้เป็น Client Component ต้องใส่ <code>"use client"</code> ที่ต้นไฟล์</p>
+
+<pre><code>// Server Component (default) — ไม่ต้องทำอะไรพิเศษ
+async function BlogPage() {
+  const posts = await db.posts.findMany(); // query DB โดยตรงได้เลย
+  return &lt;PostList posts={posts} /&gt;;
+}
+
+// Client Component — ต้องประกาศ
+"use client";
+import { useState } from "react";
+
+function SearchBar() {
+  const [query, setQuery] = useState("");
+  // ...
+}</code></pre>
+
+<h2>Layout และ Nested Routes</h2>
+<p>App Router ใช้โฟลเดอร์เป็น route segment และทุก segment มี <code>layout.tsx</code> ของตัวเองได้ ทำให้ share layout ระหว่าง page ง่ายมากโดยไม่ต้อง re-render ทุกครั้งที่ navigate</p>
+
+<pre><code>app/
+  layout.tsx          ← root layout (Navbar, Footer)
+  page.tsx            ← /
+  blog/
+    layout.tsx        ← blog layout (sidebar, breadcrumb)
+    page.tsx          ← /blog
+    [slug]/
+      page.tsx        ← /blog/some-post</code></pre>
+
+<h2>Server Actions</h2>
+<p>ฟีเจอร์ที่ผมชอบที่สุดใน v15 — เขียน function ที่รันบน server โดยตรงใน component ไม่ต้องสร้าง API route แยก</p>
+
+<pre><code>async function submitComment(formData: FormData) {
+  "use server"; // บอก Next.js ว่า function นี้รัน server เท่านั้น
+  const comment = formData.get("comment");
+  await db.comments.create({ data: { text: comment } });
+  revalidatePath("/blog/[slug]");
+}
+
+// ใช้ใน form
+&lt;form action={submitComment}&gt;
+  &lt;input name="comment" /&gt;
+  &lt;button type="submit"&gt;ส่ง&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+
+<h2>สรุป</h2>
+<p>App Router เปลี่ยน mental model ของ Next.js ค่อนข้างมาก แต่เมื่อเข้าใจแล้วมันทำให้โค้ดสะอาดและ performance ดีขึ้นอย่างเห็นได้ชัด โดยเฉพาะ streaming และ Suspense ที่ทำให้ UX ดีขึ้นโดยไม่ต้องพยายามมาก</p>
+    `.trim(),
+  },
+  "typescript-generics-explained": {
+    ...MOCK_POSTS[1],
+    readingTime: 10,
+    content: `
+<h2>Generics คืออะไร?</h2>
+<p>Generics คือวิธีเขียน function หรือ type ที่ทำงานกับ type หลายๆ แบบ โดยไม่ต้องสูญเสีย type safety — พูดง่ายๆ คือ "type แบบ placeholder" ที่จะถูกกำหนดจริงๆ ตอน call</p>
+
+<h2>ปัญหาที่ Generics แก้</h2>
+<p>ลองนึกภาพว่าอยากเขียน function ที่รับ array และ return ตัวแรก</p>
+
+<pre><code>// ❌ แบบนี้ทำให้ TypeScript ไม่รู้ type ของ return value
+function first(arr: any[]): any {
+  return arr[0];
+}
+
+// ❌ เขียนซ้ำทุก type ก็ไม่ practical
+function firstNumber(arr: number[]): number { return arr[0]; }
+function firstString(arr: string[]): string { return arr[0]; }
+
+// ✅ Generic — เขียนครั้งเดียว ใช้ได้ทุก type
+function first&lt;T&gt;(arr: T[]): T {
+  return arr[0];
+}</code></pre>
+
+<h2>Syntax พื้นฐาน</h2>
+<p><code>&lt;T&gt;</code> คือชื่อ type parameter (ใช้ตัวอักษรอะไรก็ได้ แต่ T, U, K, V เป็น convention)</p>
+
+<pre><code>// Generic function
+function identity&lt;T&gt;(value: T): T {
+  return value;
+}
+
+// Generic interface
+interface ApiResponse&lt;T&gt; {
+  data: T;
+  status: number;
+  message: string;
+}
+
+// ใช้งาน
+const response: ApiResponse&lt;Post[]&gt; = await fetchPosts();
+//                            ^^^^^^ TypeScript รู้ว่า data เป็น Post[]</code></pre>
+
+<h2>Constraints — จำกัด type ที่ใช้ได้</h2>
+<p>บางครั้งอยากให้ T มี property บางอย่างแน่ๆ ใช้ <code>extends</code> จำกัดได้</p>
+
+<pre><code>// T ต้องมี property "id" เป็น string หรือ number
+function getById&lt;T extends { id: string | number }&gt;(
+  items: T[],
+  id: string | number
+): T | undefined {
+  return items.find((item) =&gt; item.id === id);
+}
+
+const user = getById(users, "user-123"); // TypeScript รู้ว่า return เป็น User | undefined</code></pre>
+
+<h2>Real-world: Generic React component</h2>
+<pre><code>interface SelectProps&lt;T&gt; {
+  options: T[];
+  value: T;
+  onChange: (value: T) => void;
+  getLabel: (option: T) => string;
+}
+
+function Select&lt;T&gt;({ options, value, onChange, getLabel }: SelectProps&lt;T&gt;) {
+  return (
+    &lt;select value={getLabel(value)} onChange={(e) =&gt; {
+      const selected = options.find((o) =&gt; getLabel(o) === e.target.value);
+      if (selected) onChange(selected);
+    }}&gt;
+      {options.map((opt) =&gt; (
+        &lt;option key={getLabel(opt)}&gt;{getLabel(opt)}&lt;/option&gt;
+      ))}
+    &lt;/select&gt;
+  );
+}
+
+// ใช้กับ type ไหนก็ได้ แบบ type-safe
+&lt;Select
+  options={users}
+  value={selectedUser}
+  onChange={setSelectedUser}
+  getLabel={(u) =&gt; u.name}
+/&gt;</code></pre>
+
+<h2>สรุป</h2>
+<p>Generics ทำให้โค้ดยืดหยุ่นโดยไม่ต้องแลกกับ type safety ครั้งแรกอาจดู intimidating แต่เมื่อเข้าใจ pattern พื้นฐานแล้ว จะเขียน TypeScript ได้สนุกและ confident มากขึ้นมาก</p>
+    `.trim(),
+  },
+};

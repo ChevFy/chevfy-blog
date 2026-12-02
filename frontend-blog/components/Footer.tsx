@@ -2,7 +2,6 @@ import Link from "next/link";
 
 const NAV_LINKS = [
   { href: "/blog", label: "บทความ" },
-  { href: "/tags", label: "แท็ก" },
   { href: "/design-system", label: "Design System" },
 ];
 

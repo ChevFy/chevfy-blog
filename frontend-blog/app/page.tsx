@@ -98,20 +98,17 @@ export default function HomePage() {
         <section className="bg-[#F5F3F2] dark:bg-[#1A1816] transition-colors duration-300 px-6 py-20">
           <div className="max-w-5xl mx-auto text-center">
             <AnimateIn>
-              <p className="text-xs font-semibold tracking-widest uppercase text-[#2E2926]/40 dark:text-[#F5F3F2]/40 mb-4">
-                ค้นหาตามหัวข้อ
-              </p>
               <h2 className="text-[clamp(1.5rem,3.5vw,2.5rem)] font-bold text-[#2E2926] dark:text-[#F5F3F2] leading-snug mb-3">
-                หาสิ่งที่สนใจจากแท็ก
+                อยากอ่านเพิ่มเติม?
               </h2>
               <p className="text-sm text-[#2E2926]/60 dark:text-[#F5F3F2]/60 mb-8 max-w-sm mx-auto leading-relaxed">
-                กรองบทความตามภาษา เครื่องมือ หรือหัวข้อที่สนใจได้เลย
+                ดูบทความทั้งหมดได้เลย
               </p>
               <Link
-                href="/tags"
+                href="/blog"
                 className="inline-flex items-center rounded-full border border-[#2E2926]/20 dark:border-[#F5F3F2]/20 text-sm font-medium text-[#2E2926] dark:text-[#F5F3F2] px-5 py-2.5 hover:bg-[#2E2926] dark:hover:bg-[#F5F3F2] hover:text-white dark:hover:text-[#2E2926] hover:border-transparent transition-all duration-300"
               >
-                ดูแท็กทั้งหมด
+                ดูบทความทั้งหมด →
               </Link>
             </AnimateIn>
           </div>
