@@ -7,9 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  /* Thai font first, Geist as Latin fallback */
+  --font-sans: var(--font-thai), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-thai), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -115,6 +116,35 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Symmetry AI Design System Tokens */
+:root {
+  --sym-sand: #F5F3F2;
+  --sym-white: #FFFFFF;
+  --sym-dark: #2E2926;
+  --sym-scrim: rgba(46, 41, 38, 0.18);
+
+  /* Symmetry pastel card colors (careers page) */
+  --sym-card-blue: #D6E8F0;
+  --sym-card-yellow: #F5EDD6;
+  --sym-card-green: #D6EDD6;
+  --sym-card-slate: #D6DFF0;
+
+  /* Primary easing — used on 98% of animations */
+  --ease-sym: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-sym-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Stagger deltas */
+  --stagger-default: 80ms;
+  --stagger-footer: 60ms;
+  --stagger-long: 2200ms;
+
+  /* Duration scale */
+  --dur-fast: 600ms;
+  --dur-base: 1050ms;
+  --dur-mid: 1200ms;
+  --dur-slow: 3600ms;
 }
 
 @layer base {
