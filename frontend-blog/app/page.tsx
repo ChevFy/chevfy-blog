@@ -1,66 +1,9 @@
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { PostCard, type Post } from "@/components/PostCard";
+import { PostCard } from "@/components/PostCard";
 import { AnimateIn } from "@/components/AnimateIn";
+import { MOCK_POSTS } from "@/lib/mock-posts";
 import Link from "next/link";
-
-// Mock posts — replace with GET /posts from FastAPI when backend is ready
-const MOCK_POSTS: Post[] = [
-  {
-    id: "1",
-    title: "เริ่มต้นกับ Next.js 15 App Router อย่างถูกต้อง",
-    excerpt: "สรุปสิ่งที่เปลี่ยนแปลงใน Next.js 15 และวิธีใช้ App Router ให้ได้ประโยชน์สูงสุด ตั้งแต่ layout จนถึง Server Actions",
-    slug: "getting-started-nextjs-15",
-    publishedAt: "2026-11-28",
-    tags: ["Next.js", "React", "Web Dev"],
-    coverImage: null,
-  },
-  {
-    id: "2",
-    title: "ทำความเข้าใจ TypeScript Generics ให้ได้ครั้งเดียว",
-    excerpt: "Generics คืออะไร ใช้งานอย่างไร และทำไมถึงสำคัญใน TypeScript — อธิบายตั้งแต่ต้นจนใช้งานจริงได้",
-    slug: "typescript-generics-explained",
-    publishedAt: "2026-11-20",
-    tags: ["TypeScript", "Programming"],
-    coverImage: null,
-  },
-  {
-    id: "3",
-    title: "Design System กับ Tailwind CSS v4",
-    excerpt: "วิธีสร้าง design system ที่ consistent ด้วย Tailwind CSS v4 และ CSS custom properties โดยไม่ต้องพึ่ง component library",
-    slug: "design-system-tailwind-css",
-    publishedAt: "2026-11-15",
-    tags: ["CSS", "Design", "Tailwind"],
-    coverImage: null,
-  },
-  {
-    id: "4",
-    title: "FastAPI + PostgreSQL: บทเรียนจาก Homelab",
-    excerpt: "ประสบการณ์ตั้ง backend ด้วย FastAPI + PostgreSQL บน Docker ที่บ้าน พร้อม Cloudflare Tunnel expose ออก internet",
-    slug: "fastapi-postgresql-homelab",
-    publishedAt: "2026-11-08",
-    tags: ["Python", "FastAPI", "Docker"],
-    coverImage: null,
-  },
-  {
-    id: "5",
-    title: "Cloudflare R2 vs S3: ประหยัดได้แค่ไหน?",
-    excerpt: "เปรียบเทียบ Cloudflare R2 กับ AWS S3 ในแง่ราคา performance และการ setup สำหรับ image storage ของบล็อก",
-    slug: "cloudflare-r2-vs-s3",
-    publishedAt: "2026-11-01",
-    tags: ["Cloud", "Cloudflare"],
-    coverImage: null,
-  },
-  {
-    id: "6",
-    title: "Git Workflow สำหรับ Solo Developer",
-    excerpt: "วิธี manage git branch, commit message style และ PR ตอนทำงานคนเดียว ให้ log อ่านง่ายและ rollback ได้ตลอด",
-    slug: "git-workflow-solo-developer",
-    publishedAt: "2026-10-25",
-    tags: ["Git", "DevOps"],
-    coverImage: null,
-  },
-];
 
 export default function HomePage() {
   const latestPosts = MOCK_POSTS.slice(0, 6);

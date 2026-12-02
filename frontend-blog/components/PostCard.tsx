@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 
 export interface Post {
   id: string;
@@ -41,11 +42,22 @@ export function PostCard({ post, index }: PostCardProps) {
       className="group flex flex-col rounded-2xl overflow-hidden border border-black/6 dark:border-white/6 bg-white dark:bg-[#211E1B] hover:shadow-[0_8px_32px_rgba(46,41,38,0.10)] dark:hover:shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all duration-500 hover:-translate-y-0.5"
     >
       {/* Cover */}
-      <div className={`h-44 w-full ${coverClass} transition-colors duration-300`} />
+      <div className={`relative h-44 w-full overflow-hidden ${!post.coverImage ? coverClass : ""}`}>
+        {post.coverImage ? (
+          <Image
+            src={post.coverImage}
+            alt={post.title}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full" />
+        )}
+      </div>
 
       {/* Body */}
       <div className="flex flex-col flex-1 p-5 gap-3">
-        {/* Tags */}
         {post.tags.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {post.tags.slice(0, 3).map((tag) => (
@@ -59,17 +71,14 @@ export function PostCard({ post, index }: PostCardProps) {
           </div>
         )}
 
-        {/* Title */}
         <h2 className="font-bold text-base leading-snug text-[#2E2926] dark:text-[#F5F3F2] group-hover:opacity-80 transition-opacity duration-300 line-clamp-2">
           {post.title}
         </h2>
 
-        {/* Excerpt */}
         <p className="text-sm text-[#2E2926]/60 dark:text-[#F5F3F2]/60 leading-relaxed line-clamp-2 flex-1">
           {post.excerpt}
         </p>
 
-        {/* Footer row */}
         <div className="flex items-center justify-between pt-1">
           <time
             dateTime={post.publishedAt}
