@@ -29,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="th"
       className={`${geistSans.variable} ${geistMono.variable} ${ibmPlexThaiLooped.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <head>
         {/* Prevent dark-mode FOUC — runs before paint */}
