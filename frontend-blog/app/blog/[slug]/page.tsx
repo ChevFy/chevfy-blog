@@ -3,24 +3,35 @@ import Image from "next/image";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { POST_DETAILS, MOCK_POSTS } from "@/lib/mock-posts";
+import { mapPostDetail, mapPostListItem } from "@/lib/api/mappers";
+import {
+  safeGetPublishedPostBySlug,
+  safeListPublishedPostSlugs,
+  safeListPublishedPosts,
+} from "@/lib/api/posts-data";
 import type { Metadata } from "next";
+
+export const revalidate = 3600;
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
 export async function generateStaticParams() {
-  return Object.keys(POST_DETAILS).map((slug) => ({ slug }));
+  const slugs = await safeListPublishedPostSlugs();
+  return slugs.map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const post = POST_DETAILS[slug];
-  if (!post) return {};
+  const rawPost = await safeGetPublishedPostBySlug(slug);
+  if (!rawPost) return {};
+  const post = mapPostDetail(rawPost);
+  const ogImage = post.ogImage ?? post.coverImage;
   return {
     title: `${post.title} — chevfy`,
-    description: post.excerpt,
+    description: post.metaDescription || post.excerpt,
+    ...(ogImage ? { openGraph: { images: [ogImage] } } : {}),
   };
 }
 
@@ -34,11 +45,19 @@ function formatDate(iso: string) {
 
 export default async function PostPage({ params }: Props) {
   const { slug } = await params;
-  const post = POST_DETAILS[slug];
-  if (!post) notFound();
+  const rawPost = await safeGetPublishedPostBySlug(slug);
+  if (!rawPost) notFound();
+  const post = mapPostDetail(rawPost);
 
-  // Suggest other posts (not current)
-  const related = MOCK_POSTS.filter((p) => p.slug !== slug).slice(0, 2);
+  // Suggest other published posts (not current)
+  const { items: recentItems } = await safeListPublishedPosts({
+    limit: 3,
+    offset: 0,
+  });
+  const related = recentItems
+    .map(mapPostListItem)
+    .filter((p) => p.slug !== slug)
+    .slice(0, 2);
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F5F3F2] dark:bg-[#1A1816] transition-colors duration-300">
@@ -74,12 +93,13 @@ export default async function PostPage({ params }: Props) {
             {/* Tags */}
             <div className="flex flex-wrap gap-1.5 mb-4">
               {post.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="text-[11px] font-medium text-[#2E2926]/60 dark:text-[#F5F3F2]/60 border border-[#2E2926]/12 dark:border-[#F5F3F2]/12 rounded-full px-2.5 py-0.5"
+                <Link
+                  key={tag.id}
+                  href={`/blog?tag=${encodeURIComponent(tag.slug)}`}
+                  className="text-[11px] font-medium text-[#2E2926]/60 dark:text-[#F5F3F2]/60 border border-[#2E2926]/12 dark:border-[#F5F3F2]/12 rounded-full px-2.5 py-0.5 hover:border-[#2E2926]/40 dark:hover:border-[#F5F3F2]/40 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] transition-colors duration-200"
                 >
-                  {tag}
-                </span>
+                  {tag.name}
+                </Link>
               ))}
             </div>
 

@@ -6,12 +6,15 @@ import { Plus, Pencil, Trash2, Eye, EyeOff, FileText } from "lucide-react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import {
   useAdminPosts,
+  useAdminPostsStatus,
+  refreshAdminPosts,
   deletePost,
   togglePublish,
+  ApiError,
   type AdminPost,
 } from "@/lib/admin-store";
 
-function formatDate(iso: string) {
+function formatDate(iso: string | null) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("th-TH", {
     year: "numeric",
@@ -37,10 +40,45 @@ function StatusPill({ status }: { status: AdminPost["status"] }) {
 
 export function Dashboard() {
   const posts = useAdminPosts();
+  const { loading, error, loaded } = useAdminPostsStatus();
   const [pendingDelete, setPendingDelete] = useState<AdminPost | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const publishedCount = posts.filter((p) => p.status === "published").length;
   const draftCount = posts.length - publishedCount;
+
+  async function onTogglePublish(post: AdminPost) {
+    if (busyId) return;
+    setBusyId(post.id);
+    setActionError(null);
+    try {
+      await togglePublish(post.id, post.status);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.detail : "เปลี่ยนสถานะบทความไม่สำเร็จ",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onConfirmDelete() {
+    if (!pendingDelete || busyId) return;
+    const target = pendingDelete;
+    setBusyId(target.id);
+    setActionError(null);
+    try {
+      await deletePost(target.id);
+      setPendingDelete(null);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.detail : "ลบบทความไม่สำเร็จ",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F5F3F2] dark:bg-[#1A1816] transition-colors duration-300">
@@ -67,8 +105,32 @@ export function Dashboard() {
           </Link>
         </div>
 
+        {(error || actionError) && (
+          <div
+            role="alert"
+            className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-xs text-red-600 dark:text-red-400"
+          >
+            <span>{actionError ?? error}</span>
+            {error && (
+              <button
+                type="button"
+                onClick={() => void refreshAdminPosts()}
+                className="underline underline-offset-2 flex-shrink-0"
+              >
+                ลองใหม่
+              </button>
+            )}
+          </div>
+        )}
+
         {/* List */}
-        {posts.length === 0 ? (
+        {!loaded && loading ? (
+          <div className="py-24 text-center rounded-2xl border border-dashed border-[#2E2926]/15 dark:border-[#F5F3F2]/15">
+            <p className="text-sm text-[#2E2926]/55 dark:text-[#F5F3F2]/55">
+              กำลังโหลดบทความ...
+            </p>
+          </div>
+        ) : posts.length === 0 ? (
           <div className="py-24 text-center rounded-2xl border border-dashed border-[#2E2926]/15 dark:border-[#F5F3F2]/15">
             <FileText size={28} className="mx-auto text-[#2E2926]/30 dark:text-[#F5F3F2]/30" />
             <p className="mt-3 text-sm text-[#2E2926]/55 dark:text-[#F5F3F2]/55">
@@ -102,10 +164,11 @@ export function Dashboard() {
 
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <button
-                    onClick={() => togglePublish(post.id)}
+                    onClick={() => void onTogglePublish(post)}
+                    disabled={busyId === post.id}
                     title={post.status === "published" ? "เปลี่ยนเป็นฉบับร่าง" : "เผยแพร่"}
                     aria-label={post.status === "published" ? "เปลี่ยนเป็นฉบับร่าง" : "เผยแพร่"}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#2E2926]/50 dark:text-[#F5F3F2]/50 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] hover:bg-[#2E2926]/5 dark:hover:bg-[#F5F3F2]/5 transition-all"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#2E2926]/50 dark:text-[#F5F3F2]/50 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] hover:bg-[#2E2926]/5 dark:hover:bg-[#F5F3F2]/5 disabled:opacity-40 transition-all"
                   >
                     {post.status === "published" ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
@@ -119,9 +182,10 @@ export function Dashboard() {
                   </Link>
                   <button
                     onClick={() => setPendingDelete(post)}
+                    disabled={busyId === post.id}
                     title="ลบ"
                     aria-label="ลบ"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-red-500/70 hover:text-red-500 hover:bg-red-500/10 transition-all"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-red-500/70 hover:text-red-500 hover:bg-red-500/10 disabled:opacity-40 transition-all"
                   >
                     <Trash2 size={15} />
                   </button>
@@ -136,7 +200,7 @@ export function Dashboard() {
       {pendingDelete && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E2926]/40 backdrop-blur-sm px-6"
-          onClick={() => setPendingDelete(null)}
+          onClick={() => !busyId && setPendingDelete(null)}
         >
           <div
             role="dialog"
@@ -154,18 +218,17 @@ export function Dashboard() {
             <div className="flex justify-end gap-2 mt-6">
               <button
                 onClick={() => setPendingDelete(null)}
-                className="h-9 px-4 rounded-full text-sm text-[#2E2926]/70 dark:text-[#F5F3F2]/70 border border-[#2E2926]/15 dark:border-[#F5F3F2]/15 hover:border-[#2E2926]/40 dark:hover:border-[#F5F3F2]/40 transition-all"
+                disabled={Boolean(busyId)}
+                className="h-9 px-4 rounded-full text-sm text-[#2E2926]/70 dark:text-[#F5F3F2]/70 border border-[#2E2926]/15 dark:border-[#F5F3F2]/15 hover:border-[#2E2926]/40 dark:hover:border-[#F5F3F2]/40 disabled:opacity-40 transition-all"
               >
                 ยกเลิก
               </button>
               <button
-                onClick={() => {
-                  deletePost(pendingDelete.id);
-                  setPendingDelete(null);
-                }}
-                className="h-9 px-4 rounded-full text-sm font-medium text-white bg-red-500 hover:bg-red-600 active:translate-y-px transition-all"
+                onClick={() => void onConfirmDelete()}
+                disabled={Boolean(busyId)}
+                className="h-9 px-4 rounded-full text-sm font-medium text-white bg-red-500 hover:bg-red-600 active:translate-y-px disabled:opacity-50 transition-all"
               >
-                ลบ
+                {busyId ? "กำลังลบ..." : "ลบ"}
               </button>
             </div>
           </div>

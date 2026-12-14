@@ -7,18 +7,28 @@ import { login } from "@/lib/admin-auth";
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const from = params.get("from") || "/admin";
+  const rawFrom = params.get("from") || "/admin";
+  const from =
+    rawFrom.startsWith("/") && !rawFrom.startsWith("//") ? rawFrom : "/admin";
 
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (login(username, password)) {
+    if (submitting) return;
+    setSubmitting(true);
+    setError(null);
+
+    const result = await login(email, password);
+    if (result.ok) {
       router.replace(from);
+      router.refresh();
     } else {
-      setError(true);
+      setError("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+      setSubmitting(false);
     }
   }
 
@@ -48,15 +58,16 @@ export function LoginForm() {
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-[#2E2926]/70 dark:text-[#F5F3F2]/70">
-              ชื่อผู้ใช้
+              อีเมล
             </span>
             <input
-              type="text"
-              value={username}
-              autoComplete="username"
+              type="email"
+              value={email}
+              autoComplete="email"
+              required
               onChange={(e) => {
-                setUsername(e.target.value);
-                setError(false);
+                setEmail(e.target.value);
+                setError(null);
               }}
               className="h-10 rounded-lg border border-[#2E2926]/15 dark:border-[#F5F3F2]/15 bg-transparent px-3 text-sm text-[#2E2926] dark:text-[#F5F3F2] outline-none focus:border-[#2E2926]/50 dark:focus:border-[#F5F3F2]/50 transition-colors"
             />
@@ -70,30 +81,28 @@ export function LoginForm() {
               type="password"
               value={password}
               autoComplete="current-password"
+              required
               onChange={(e) => {
                 setPassword(e.target.value);
-                setError(false);
+                setError(null);
               }}
               className="h-10 rounded-lg border border-[#2E2926]/15 dark:border-[#F5F3F2]/15 bg-transparent px-3 text-sm text-[#2E2926] dark:text-[#F5F3F2] outline-none focus:border-[#2E2926]/50 dark:focus:border-[#F5F3F2]/50 transition-colors"
             />
           </label>
 
           {error && (
-            <p className="text-xs text-red-500">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</p>
+            <p className="text-xs text-red-500">{error}</p>
           )}
 
           <button
             type="submit"
-            className="h-10 rounded-full bg-[#2E2926] dark:bg-[#F5F3F2] text-white dark:text-[#2E2926] text-sm font-medium hover:opacity-90 active:translate-y-px transition-all duration-300 mt-2"
+            disabled={submitting}
+            className="h-10 rounded-full bg-[#2E2926] dark:bg-[#F5F3F2] text-white dark:text-[#2E2926] text-sm font-medium hover:opacity-90 active:translate-y-px disabled:opacity-50 disabled:pointer-events-none transition-all duration-300 mt-2"
           >
-            เข้าสู่ระบบ
+            {submitting ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
           </button>
         </form>
       </div>
-
-      <p className="text-[11px] text-[#2E2926]/35 dark:text-[#F5F3F2]/35 mt-4 text-center">
-        เดโม: admin / chevfy2026
-      </p>
     </div>
   );
 }

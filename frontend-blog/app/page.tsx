@@ -2,11 +2,18 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { PostCard } from "@/components/PostCard";
 import { AnimateIn } from "@/components/AnimateIn";
-import { MOCK_POSTS } from "@/lib/mock-posts";
+import { mapPostListItem } from "@/lib/api/mappers";
+import { safeListPublishedPosts } from "@/lib/api/posts-data";
 import Link from "next/link";
 
-export default function HomePage() {
-  const latestPosts = MOCK_POSTS.slice(0, 6);
+export const revalidate = 3600;
+
+export default async function HomePage() {
+  const { items, total } = await safeListPublishedPosts({
+    limit: 6,
+    offset: 0,
+  });
+  const latestPosts = items.map(mapPostListItem);
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F5F3F2] dark:bg-[#1A1816] transition-colors duration-300">
@@ -59,7 +66,7 @@ export default function HomePage() {
                 ดูบทความทั้งหมด
               </Link>
               <span className="text-xs text-[#2E2926]/40 dark:text-[#F5F3F2]/40">
-                {MOCK_POSTS.length} บทความ
+                {total} บทความ
               </span>
             </div>
           </div>
@@ -84,13 +91,21 @@ export default function HomePage() {
             </AnimateIn>
 
             {/* Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {latestPosts.map((post, i) => (
-                <AnimateIn key={post.id} delay={i * 80}>
-                  <PostCard post={post} index={i} />
-                </AnimateIn>
-              ))}
-            </div>
+            {latestPosts.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {latestPosts.map((post, i) => (
+                  <AnimateIn key={post.id} delay={i * 80}>
+                    <PostCard post={post} index={i} />
+                  </AnimateIn>
+                ))}
+              </div>
+            ) : (
+              <div className="py-16 text-center rounded-2xl border border-dashed border-[#2E2926]/12 dark:border-[#F5F3F2]/12">
+                <p className="text-sm text-[#2E2926]/45 dark:text-[#F5F3F2]/45">
+                  ยังไม่มีบทความที่เผยแพร่
+                </p>
+              </div>
+            )}
           </div>
         </section>
 

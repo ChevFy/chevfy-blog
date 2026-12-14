@@ -1,30 +1,65 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { MOCK_POSTS } from "@/lib/mock-posts";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { AdminPostDetail, AdminPostListItem, Paginated } from "@/lib/api/types";
 import type { PostInput } from "@/lib/admin-store";
 
-// Fresh module (and cleared storage) per test — the store keeps module-level
-// state, so we reset it to isolate each case.
 async function freshStore() {
-  window.localStorage.clear();
   vi.resetModules();
   return import("@/lib/admin-store");
 }
 
-function input(over: Partial<PostInput> = {}): PostInput {
+function makeInput(over: Partial<PostInput> = {}): PostInput {
   return {
     title: "บทความทดสอบ",
     slug: "",
     excerpt: "สรุป",
     markdown: "## หัวข้อ\n\nเนื้อหา",
-    tags: ["Test"],
-    coverImage: null,
+    tags: ["Next.js", "TypeScript"],
+    coverImage: "https://images.example.com/cover.webp",
     status: "draft",
     ...over,
   };
 }
 
+function makeDetailDto(over: Partial<AdminPostDetail> = {}): AdminPostDetail {
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    title: "บทความทดสอบ",
+    slug: "บทความทดสอบ",
+    excerpt: "สรุป",
+    content_markdown: "## หัวข้อ\n\nเนื้อหา",
+    content_html: "<h2>หัวข้อ</h2><p>เนื้อหา</p>",
+    cover_image: "https://images.example.com/cover.webp",
+    og_image: null,
+    meta_description: null,
+    status: "draft",
+    published_at: null,
+    created_at: "2026-12-01T00:00:00.000Z",
+    updated_at: "2026-12-01T00:00:00.000Z",
+    reading_time: 1,
+    tags: [
+      { id: "t1", name: "Next.js", slug: "nextjs" },
+      { id: "t2", name: "TypeScript", slug: "typescript" },
+    ],
+    ...over,
+  };
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
 beforeEach(() => {
-  window.localStorage.clear();
+  fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("slugify", () => {
@@ -33,7 +68,7 @@ describe("slugify", () => {
     expect(slugify("Hello World Post")).toBe("hello-world-post");
   });
 
-  it("strips punctuation but keeps Thai characters", async () => {
+  it("strips punctuation but keeps Thai characters and combining marks", async () => {
     const { slugify } = await freshStore();
     expect(slugify("สวัสดี, world!")).toBe("สวัสดี-world");
   });
@@ -44,98 +79,215 @@ describe("slugify", () => {
   });
 });
 
-describe("seed", () => {
-  it("starts with the mock posts", async () => {
-    const { getPost } = await freshStore();
-    // mock post id "1" exists in the seed
-    expect(getPost("1")?.slug).toBe(MOCK_POSTS[0].slug);
+describe("refreshAdminPosts", () => {
+  it("fetches GET /api/admin/posts and maps snake_case items + Tag[]", async () => {
+    const store = await freshStore();
+    const listItem: AdminPostListItem = {
+      id: "11111111-1111-4111-8111-111111111111",
+      title: "โพสต์แรก",
+      slug: "first-post",
+      excerpt: "คำโปรย",
+      status: "published",
+      cover_image: null,
+      published_at: "2026-11-28T00:00:00.000Z",
+      updated_at: "2026-11-29T00:00:00.000Z",
+      created_at: "2026-11-28T00:00:00.000Z",
+      tags: [{ id: "t1", name: "Next.js", slug: "nextjs" }],
+    };
+    const payload: Paginated<AdminPostListItem> = {
+      items: [listItem],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(payload));
+
+    const posts = await store.refreshAdminPosts();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/admin/posts?limit=100&offset=0",
+      expect.objectContaining({ credentials: "same-origin" }),
+    );
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      id: listItem.id,
+      coverImage: null,
+      publishedAt: "2026-11-28T00:00:00.000Z",
+      createdAt: "2026-11-28T00:00:00.000Z",
+      updatedAt: "2026-11-29T00:00:00.000Z",
+      tags: [{ id: "t1", name: "Next.js", slug: "nextjs" }],
+    });
   });
 });
 
 describe("createPost", () => {
-  it("adds a post and returns its id", async () => {
+  it("sends snake_case PostWriteBody (without content_html) and maps AdminPostDetail", async () => {
     const store = await freshStore();
-    const id = store.createPost(input({ title: "ใหม่" }));
-    const created = store.getPost(id);
-    expect(created).toBeDefined();
-    expect(created?.title).toBe("ใหม่");
+    const dto = makeDetailDto({ title: "ใหม่", status: "published", published_at: "2026-12-01T00:00:00.000Z" });
+    fetchMock.mockResolvedValueOnce(jsonResponse(dto, 201));
+
+    const created = await store.createPost(
+      makeInput({ title: "ใหม่", status: "published" }),
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/admin/posts");
+    expect(init.method).toBe("POST");
+
+    const sent = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(sent).toEqual({
+      title: "ใหม่",
+      slug: null,
+      excerpt: "สรุป",
+      content_markdown: "## หัวข้อ\n\nเนื้อหา",
+      cover_image: "https://images.example.com/cover.webp",
+      og_image: null,
+      meta_description: null,
+      status: "published",
+      tags: ["Next.js", "TypeScript"],
+    });
+    expect(sent).not.toHaveProperty("content_html");
+
+    expect(created.id).toBe(dto.id);
+    expect(created.markdown).toBe(dto.content_markdown);
+    expect(created.content).toBe(dto.content_html);
+    expect(created.tags).toEqual(dto.tags);
   });
 
-  it("auto-generates a slug from the title when none is given", async () => {
+  it("throws ApiError with status 409 on slug conflict", async () => {
     const store = await freshStore();
-    const id = store.createPost(input({ title: "Auto Slug Here", slug: "" }));
-    expect(store.getPost(id)?.slug).toBe("auto-slug-here");
-  });
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ detail: "slug already exists" }, 409),
+    );
 
-  it("derives HTML content from the markdown source", async () => {
-    const store = await freshStore();
-    const id = store.createPost(input({ markdown: "**หนา**" }));
-    const post = store.getPost(id);
-    expect(post?.markdown).toBe("**หนา**");
-    expect(post?.content).toContain("<strong>หนา</strong>");
+    await expect(store.createPost(makeInput())).rejects.toMatchObject({
+      name: "ApiError",
+      status: 409,
+      detail: "slug already exists",
+    });
   });
+});
 
-  it("sets publishedAt when created as published", async () => {
+describe("getPost", () => {
+  it("returns mapped AdminPostDetail on 200 and null on 404", async () => {
     const store = await freshStore();
-    const id = store.createPost(input({ status: "published" }));
-    expect(store.getPost(id)?.publishedAt).not.toBe("");
-  });
+    const dto = makeDetailDto();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(dto))
+      .mockResolvedValueOnce(jsonResponse({ detail: "Post not found" }, 404));
 
-  it("leaves publishedAt empty when created as draft", async () => {
-    const store = await freshStore();
-    const id = store.createPost(input({ status: "draft" }));
-    expect(store.getPost(id)?.publishedAt).toBe("");
-  });
+    const found = await store.getPost(dto.id);
+    expect(found?.markdown).toBe(dto.content_markdown);
+    expect(found?.content).toBe(dto.content_html);
 
-  it("persists to localStorage", async () => {
-    const store = await freshStore();
-    store.createPost(input({ title: "ค้างไว้" }));
-    const raw = window.localStorage.getItem("chevfy_admin_posts");
-    expect(raw).toContain("ค้างไว้");
+    const missing = await store.getPost("00000000-0000-4000-8000-000000000000");
+    expect(missing).toBeNull();
   });
 });
 
 describe("updatePost", () => {
-  it("updates fields and re-derives HTML", async () => {
+  it("sends PUT /api/admin/posts/{id} and maps updated record", async () => {
     const store = await freshStore();
-    const id = store.createPost(input({ markdown: "a" }));
-    store.updatePost(id, input({ title: "แก้แล้ว", markdown: "## b" }));
-    const post = store.getPost(id);
-    expect(post?.title).toBe("แก้แล้ว");
-    expect(post?.content).toContain("<h2");
-  });
+    const dto = makeDetailDto({ title: "แก้แล้ว" });
+    fetchMock.mockResolvedValueOnce(jsonResponse(dto));
 
-  it("clears publishedAt when moved back to draft", async () => {
-    const store = await freshStore();
-    const id = store.createPost(input({ status: "published" }));
-    store.updatePost(id, input({ status: "draft" }));
-    expect(store.getPost(id)?.publishedAt).toBe("");
+    const updated = await store.updatePost(
+      dto.id,
+      makeInput({ title: "แก้แล้ว" }),
+    );
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`/api/admin/posts/${dto.id}`);
+    expect(init.method).toBe("PUT");
+    expect(updated.title).toBe("แก้แล้ว");
   });
 });
 
 describe("deletePost", () => {
-  it("removes the post", async () => {
+  it("sends DELETE /api/admin/posts/{id} and handles 204 No Content", async () => {
     const store = await freshStore();
-    const id = store.createPost(input());
-    store.deletePost(id);
-    expect(store.getPost(id)).toBeUndefined();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await expect(
+      store.deletePost("11111111-1111-4111-8111-111111111111"),
+    ).resolves.toBeUndefined();
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/admin/posts/11111111-1111-4111-8111-111111111111");
+    expect(init.method).toBe("DELETE");
   });
 });
 
 describe("togglePublish", () => {
-  it("flips a draft to published and sets publishedAt", async () => {
+  it("calls /publish when draft and /unpublish when published", async () => {
     const store = await freshStore();
-    const id = store.createPost(input({ status: "draft" }));
-    store.togglePublish(id);
-    const post = store.getPost(id);
-    expect(post?.status).toBe("published");
-    expect(post?.publishedAt).not.toBe("");
+    const publishedDto = makeDetailDto({
+      status: "published",
+      published_at: "2026-12-01T00:00:00.000Z",
+    });
+    const draftDto = makeDetailDto({ status: "draft", published_at: null });
+
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(publishedDto))
+      .mockResolvedValueOnce(jsonResponse(draftDto));
+
+    const res1 = await store.togglePublish(publishedDto.id, "draft");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `/api/admin/posts/${publishedDto.id}/publish`,
+    );
+    expect(res1.status).toBe("published");
+
+    const res2 = await store.togglePublish(publishedDto.id, "published");
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      `/api/admin/posts/${publishedDto.id}/unpublish`,
+    );
+    expect(res2.status).toBe("draft");
+  });
+});
+
+describe("uploadCoverImage", () => {
+  it("uploads multipart file field to POST /api/admin/upload and returns UploadResponse", async () => {
+    const store = await freshStore();
+    const uploadRes = {
+      url: "https://images.example.com/images/2026/12/abc.png",
+      filename: "images/2026/12/abc.png",
+      content_type: "image/png",
+      size: 123,
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(uploadRes, 201));
+
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "cover.png", {
+      type: "image/png",
+    });
+    const res = await store.uploadCoverImage(file);
+
+    expect(res).toEqual(uploadRes);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/admin/upload");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeInstanceOf(FormData);
+    expect((init.body as FormData).get("file")).toBe(file);
   });
 
-  it("flips a published post back to draft", async () => {
+  it.each([
+    [413, { detail: "File exceeds maximum allowed size" }],
+    [415, { detail: "Unsupported image type" }],
+    [
+      422,
+      {
+        detail: "Validation failed",
+        errors: [{ field: "file", message: "file must not be empty" }],
+      },
+    ],
+  ])("throws ApiError with status %i", async (status, body) => {
     const store = await freshStore();
-    const id = store.createPost(input({ status: "published" }));
-    store.togglePublish(id);
-    expect(store.getPost(id)?.status).toBe("draft");
+    fetchMock.mockResolvedValueOnce(jsonResponse(body, status));
+
+    const file = new File([], "empty.png", { type: "image/png" });
+    await expect(store.uploadCoverImage(file)).rejects.toMatchObject({
+      name: "ApiError",
+      status,
+    });
   });
 });

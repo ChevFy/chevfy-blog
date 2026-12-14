@@ -1,189 +1,313 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Post } from "@/components/PostCard";
-import { MOCK_POSTS, POST_DETAILS } from "@/lib/mock-posts";
-import { markdownToHtml } from "@/lib/markdown";
+import {
+  mapAdminPostDetail,
+  mapAdminPostListItem,
+  mapPostInputToWriteBody,
+  type AdminPost,
+  type PostInput,
+  type PostStatus,
+  type Tag,
+} from "@/lib/api/mappers";
+import type {
+  AdminPostDetail,
+  AdminPostListItem,
+  ErrorEnvelope,
+  Paginated,
+  UploadResponse,
+  ValidationErrorEnvelope,
+  ValidationFieldError,
+} from "@/lib/api/types";
+import { slugify } from "@/lib/slug";
 
-/**
- * Frontend-only post store backed by localStorage.
- *
- * Stand-in for the planned FastAPI admin endpoints (see PLAN.md). When the
- * backend is ready, swap each mutation for a fetch() to `/admin/posts` and
- * drop the localStorage layer — the component API (useAdminPosts, createPost,
- * updatePost, deletePost, togglePublish) can stay the same.
- */
+export { slugify };
+export type { AdminPost, PostInput, PostStatus, Tag, UploadResponse };
 
-export type PostStatus = "draft" | "published";
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+  fieldErrors?: ValidationFieldError[];
 
-export interface AdminPost extends Post {
-  markdown: string; // source of truth, authored in the editor
-  content: string; // HTML derived from markdown; rendered on public pages
-  status: PostStatus;
-  updatedAt: string; // ISO date
+  constructor(
+    status: number,
+    detail: string,
+    fieldErrors?: ValidationFieldError[],
+  ) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+    this.fieldErrors = fieldErrors;
+  }
 }
 
-const STORAGE_KEY = "chevfy_admin_posts";
-
-function seed(): AdminPost[] {
-  return MOCK_POSTS.map((p) => {
-    const html = POST_DETAILS[p.slug]?.content ?? "";
-    return {
-      ...p,
-      // Seed posts were hand-written as HTML. Keep it as the markdown source
-      // too — marked passes raw HTML through, so re-saving stays lossless.
-      markdown: html,
-      content: html,
-      status: "published" as const,
-      updatedAt: p.publishedAt,
-    };
-  });
+async function parseApiError(res: Response): Promise<ApiError> {
+  const fallback = res.statusText || `HTTP ${res.status}`;
+  try {
+    const body = (await res.json()) as Partial<
+      ErrorEnvelope & ValidationErrorEnvelope
+    >;
+    const detail = typeof body.detail === "string" ? body.detail : fallback;
+    const fieldErrors = Array.isArray(body.errors) ? body.errors : undefined;
+    return new ApiError(res.status, detail, fieldErrors);
+  } catch {
+    return new ApiError(res.status, fallback);
+  }
 }
 
-// Initial snapshot is the seed on both server and client, so the first client
-// render matches SSR. localStorage is read lazily on first subscribe (after
-// mount) which then re-renders with the persisted data — no hydration mismatch.
-let posts: AdminPost[] = seed();
-let hydrated = false;
+// ── External store (fetch-backed, zero localStorage) ──────────────────────
+
+export interface AdminPostsStatus {
+  loading: boolean;
+  error: string | null;
+  loaded: boolean;
+}
+
+const EMPTY_POSTS: AdminPost[] = [];
+const SERVER_STATUS: AdminPostsStatus = {
+  loading: false,
+  error: null,
+  loaded: false,
+};
+
+let postsState: AdminPost[] = EMPTY_POSTS;
+let statusState: AdminPostsStatus = {
+  loading: false,
+  error: null,
+  loaded: false,
+};
+let inFlightFetch: Promise<AdminPost[]> | null = null;
 const listeners = new Set<() => void>();
 
-function hydrate() {
-  if (hydrated || typeof window === "undefined") return;
-  hydrated = true;
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (raw) {
-    try {
-      posts = JSON.parse(raw) as AdminPost[];
-    } catch {
-      /* corrupt storage — keep seed */
-    }
-  } else {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
-  }
+function notify() {
+  listeners.forEach((cb) => cb());
 }
 
-function persist(next: AdminPost[]) {
-  posts = next;
-  hydrated = true;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+function setPosts(next: AdminPost[]) {
+  postsState = next;
+  notify();
+}
+
+function setStatus(next: AdminPostsStatus) {
+  statusState = next;
+  notify();
+}
+
+async function fetchPostsFromApi(): Promise<AdminPost[]> {
+  if (inFlightFetch) {
+    return inFlightFetch;
   }
-  listeners.forEach((cb) => cb());
+
+  setStatus({
+    loading: true,
+    error: null,
+    loaded: statusState.loaded,
+  });
+
+  inFlightFetch = (async () => {
+    try {
+      const res = await fetch("/api/admin/posts?limit=100&offset=0", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw await parseApiError(res);
+      }
+      const payload = (await res.json()) as Paginated<AdminPostListItem>;
+      const mapped = payload.items.map(mapAdminPostListItem);
+      postsState = mapped;
+      statusState = { loading: false, error: null, loaded: true };
+      notify();
+      return mapped;
+    } catch (err) {
+      const message =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+            ? err.message
+            : "Failed to load posts";
+      statusState = { loading: false, error: message, loaded: true };
+      notify();
+      return postsState;
+    } finally {
+      inFlightFetch = null;
+    }
+  })();
+
+  return inFlightFetch;
 }
 
 function subscribe(cb: () => void) {
   listeners.add(cb);
-  if (!hydrated) {
-    hydrate();
-    cb(); // push the hydrated snapshot into the subscriber
+  if (!statusState.loaded && !inFlightFetch && typeof window !== "undefined") {
+    void fetchPostsFromApi();
   }
   return () => {
     listeners.delete(cb);
   };
 }
 
-function getSnapshot() {
-  return posts;
+function getPostsSnapshot(): AdminPost[] {
+  return postsState;
 }
 
-// ── Public hooks / mutations ──────────────────────────────────────────────
+function getServerPostsSnapshot(): AdminPost[] {
+  return EMPTY_POSTS;
+}
+
+function getStatusSnapshot(): AdminPostsStatus {
+  return statusState;
+}
+
+function getServerStatusSnapshot(): AdminPostsStatus {
+  return SERVER_STATUS;
+}
+
+// ── Public hooks / queries / mutations ────────────────────────────────────
 
 export function useAdminPosts(): AdminPost[] {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-export function getPost(id: string): AdminPost | undefined {
-  hydrate();
-  return posts.find((p) => p.id === id);
-}
-
-export function slugify(title: string): string {
-  return title
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    // keep letters, combining marks (Thai vowels/tones), numbers, dash
-    .replace(/[^\p{L}\p{M}\p{N}-]/gu, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
-export interface PostInput {
-  title: string;
-  slug: string;
-  excerpt: string;
-  markdown: string; // raw markdown from the editor; store derives HTML
-  tags: string[];
-  coverImage: string | null;
-  status: PostStatus;
-}
-
-export function createPost(input: PostInput): string {
-  hydrate();
-  const now = new Date().toISOString().slice(0, 10);
-  const id = (crypto.randomUUID?.() ?? String(Date.now()));
-  const post: AdminPost = {
-    id,
-    title: input.title,
-    slug: input.slug || slugify(input.title),
-    excerpt: input.excerpt,
-    markdown: input.markdown,
-    content: markdownToHtml(input.markdown),
-    tags: input.tags,
-    coverImage: input.coverImage,
-    status: input.status,
-    publishedAt: input.status === "published" ? now : "",
-    updatedAt: now,
-  };
-  persist([post, ...posts]);
-  return id;
-}
-
-export function updatePost(id: string, input: PostInput) {
-  hydrate();
-  const now = new Date().toISOString().slice(0, 10);
-  persist(
-    posts.map((p) =>
-      p.id === id
-        ? {
-            ...p,
-            title: input.title,
-            slug: input.slug || slugify(input.title),
-            excerpt: input.excerpt,
-            markdown: input.markdown,
-            content: markdownToHtml(input.markdown),
-            tags: input.tags,
-            coverImage: input.coverImage,
-            status: input.status,
-            publishedAt:
-              input.status === "published"
-                ? p.publishedAt || now
-                : "",
-            updatedAt: now,
-          }
-        : p,
-    ),
+  return useSyncExternalStore(
+    subscribe,
+    getPostsSnapshot,
+    getServerPostsSnapshot,
   );
 }
 
-export function deletePost(id: string) {
-  hydrate();
-  persist(posts.filter((p) => p.id !== id));
+export function useAdminPostsStatus(): AdminPostsStatus {
+  return useSyncExternalStore(
+    subscribe,
+    getStatusSnapshot,
+    getServerStatusSnapshot,
+  );
 }
 
-export function togglePublish(id: string) {
-  hydrate();
-  const now = new Date().toISOString().slice(0, 10);
-  persist(
-    posts.map((p) =>
-      p.id === id
-        ? {
-            ...p,
-            status: p.status === "published" ? "draft" : "published",
-            publishedAt: p.status === "published" ? "" : p.publishedAt || now,
-            updatedAt: now,
-          }
-        : p,
-    ),
+export async function refreshAdminPosts(): Promise<AdminPost[]> {
+  return fetchPostsFromApi();
+}
+
+export async function getPost(
+  id: string,
+  signal?: AbortSignal,
+): Promise<AdminPost | null> {
+  const res = await fetch(`/api/admin/posts/${encodeURIComponent(id)}`, {
+    credentials: "same-origin",
+    cache: "no-store",
+    signal,
+  });
+
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw await parseApiError(res);
+  }
+
+  const dto = (await res.json()) as AdminPostDetail;
+  return mapAdminPostDetail(dto);
+}
+
+export async function createPost(input: PostInput): Promise<AdminPost> {
+  const res = await fetch("/api/admin/posts", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(mapPostInputToWriteBody(input)),
+  });
+
+  if (!res.ok) {
+    throw await parseApiError(res);
+  }
+
+  const dto = (await res.json()) as AdminPostDetail;
+  const created = mapAdminPostDetail(dto);
+  setPosts([created, ...postsState.filter((p) => p.id !== created.id)]);
+  return created;
+}
+
+export async function updatePost(
+  id: string,
+  input: PostInput,
+): Promise<AdminPost> {
+  const res = await fetch(`/api/admin/posts/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(mapPostInputToWriteBody(input)),
+  });
+
+  if (!res.ok) {
+    throw await parseApiError(res);
+  }
+
+  const dto = (await res.json()) as AdminPostDetail;
+  const updated = mapAdminPostDetail(dto);
+  const exists = postsState.some((p) => p.id === updated.id);
+  setPosts(
+    exists
+      ? postsState.map((p) => (p.id === updated.id ? updated : p))
+      : [updated, ...postsState],
   );
+  return updated;
+}
+
+export async function deletePost(id: string): Promise<void> {
+  const res = await fetch(`/api/admin/posts/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    credentials: "same-origin",
+  });
+
+  if (!res.ok) {
+    throw await parseApiError(res);
+  }
+
+  setPosts(postsState.filter((p) => p.id !== id));
+}
+
+export async function togglePublish(
+  id: string,
+  currentStatus?: PostStatus,
+): Promise<AdminPost> {
+  const effectiveStatus =
+    currentStatus ?? postsState.find((p) => p.id === id)?.status;
+  const action = effectiveStatus === "published" ? "unpublish" : "publish";
+
+  const res = await fetch(
+    `/api/admin/posts/${encodeURIComponent(id)}/${action}`,
+    {
+      method: "POST",
+      credentials: "same-origin",
+    },
+  );
+
+  if (!res.ok) {
+    throw await parseApiError(res);
+  }
+
+  const dto = (await res.json()) as AdminPostDetail;
+  const updated = mapAdminPostDetail(dto);
+  const exists = postsState.some((p) => p.id === updated.id);
+  setPosts(
+    exists
+      ? postsState.map((p) => (p.id === updated.id ? updated : p))
+      : [updated, ...postsState],
+  );
+  return updated;
+}
+
+export async function uploadCoverImage(file: File): Promise<UploadResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch("/api/admin/upload", {
+    method: "POST",
+    credentials: "same-origin",
+    body: formData,
+  });
+
+  if (!res.ok) {
+    throw await parseApiError(res);
+  }
+
+  return (await res.json()) as UploadResponse;
 }

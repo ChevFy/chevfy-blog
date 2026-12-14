@@ -1,42 +1,79 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { login, logout, isLoggedIn, AUTH_COOKIE } from "@/lib/admin-auth";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+const signInWithPassword = vi.fn();
+const signOut = vi.fn();
+const createClientMock = vi.fn(() => ({
+  auth: {
+    signInWithPassword,
+    signOut,
+  },
+}));
+
+vi.mock("@/lib/supabase/client", () => ({
+  createClient: () => createClientMock(),
+}));
+
+import { login, logout } from "@/lib/admin-auth";
 
 beforeEach(() => {
-  // clear any auth cookie between tests
-  document.cookie = `${AUTH_COOKIE}=; path=/; max-age=0`;
-  window.localStorage.clear();
+  vi.clearAllMocks();
+  createClientMock.mockReturnValue({
+    auth: {
+      signInWithPassword,
+      signOut,
+    },
+  });
 });
 
 describe("login", () => {
-  it("accepts the demo credentials and sets the auth cookie", () => {
-    expect(login("admin", "chevfy2026")).toBe(true);
-    expect(isLoggedIn()).toBe(true);
-    expect(document.cookie).toContain(`${AUTH_COOKIE}=`);
+  it("calls Supabase signInWithPassword with trimmed email and returns ok on success", async () => {
+    signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null });
+
+    const res = await login("  admin@example.com  ", "secret123");
+
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: "admin@example.com",
+      password: "secret123",
+    });
+    expect(res).toEqual({ ok: true });
   });
 
-  it("rejects a wrong password", () => {
-    expect(login("admin", "wrong")).toBe(false);
-    expect(isLoggedIn()).toBe(false);
+  it("returns ok: false with error message when Supabase rejects credentials", async () => {
+    signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { message: "Invalid login credentials" },
+    });
+
+    const res = await login("admin@example.com", "wrong");
+
+    expect(res).toEqual({ ok: false, error: "Invalid login credentials" });
   });
 
-  it("rejects an unknown username", () => {
-    expect(login("root", "chevfy2026")).toBe(false);
-    expect(isLoggedIn()).toBe(false);
+  it("returns ok: false when Supabase client is not configured", async () => {
+    createClientMock.mockImplementation(() => {
+      throw new Error("Supabase env missing");
+    });
+
+    const res = await login("admin@example.com", "secret123");
+
+    expect(res).toEqual({ ok: false, error: "Supabase env missing" });
   });
 });
 
 describe("logout", () => {
-  it("clears the cookie so the user is no longer logged in", () => {
-    login("admin", "chevfy2026");
-    expect(isLoggedIn()).toBe(true);
+  it("calls Supabase signOut", async () => {
+    signOut.mockResolvedValue({ error: null });
 
-    logout();
-    expect(isLoggedIn()).toBe(false);
+    await logout();
+
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
-});
 
-describe("isLoggedIn", () => {
-  it("is false with no cookie set", () => {
-    expect(isLoggedIn()).toBe(false);
+  it("does not throw if Supabase client is not configured", async () => {
+    createClientMock.mockImplementation(() => {
+      throw new Error("Supabase env missing");
+    });
+
+    await expect(logout()).resolves.toBeUndefined();
   });
 });

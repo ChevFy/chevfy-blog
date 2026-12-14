@@ -8,9 +8,10 @@ import { logout } from "@/lib/admin-auth";
 export function AdminHeader() {
   const router = useRouter();
 
-  function onLogout() {
-    logout();
+  async function onLogout() {
+    await logout();
     router.replace("/admin/login");
+    router.refresh();
   }
 
   return (

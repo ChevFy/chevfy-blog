@@ -8,8 +8,10 @@ import { ArrowLeft, Upload, X } from "lucide-react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { markdownToHtml } from "@/lib/markdown";
 import {
+  ApiError,
   createPost,
   updatePost,
+  uploadCoverImage,
   slugify,
   type AdminPost,
   type PostInput,
@@ -39,6 +41,46 @@ interface PostEditorProps {
   post?: AdminPost;
 }
 
+function formatUploadError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 413) {
+      return "ไฟล์มีขนาดใหญ่เกินกำหนด (สูงสุด 5 MB)";
+    }
+    if (err.status === 415) {
+      return "ไม่รองรับไฟล์ประเภทนี้ รองรับเฉพาะ JPEG, PNG, GIF และ WebP";
+    }
+    if (err.status === 422) {
+      const firstField = err.fieldErrors?.[0]?.message;
+      return firstField
+        ? `ข้อมูลไฟล์ไม่ถูกต้อง: ${firstField}`
+        : "กรุณาเลือกไฟล์รูปภาพที่ถูกต้อง (ไฟล์ต้องไม่ว่างเปล่า)";
+    }
+    if (err.status === 401 || err.status === 403) {
+      return "ไม่มีสิทธิ์อัปโหลดรูปภาพ กรุณาเข้าสู่ระบบใหม่";
+    }
+    return err.detail || "อัปโหลดรูปภาพไม่สำเร็จ";
+  }
+  return "อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+}
+
+function formatSaveError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 409) {
+      return "Slug นี้ถูกใช้งานแล้ว กรุณาเปลี่ยนเป็นชื่ออื่น";
+    }
+    if (err.status === 422 && err.fieldErrors && err.fieldErrors.length > 0) {
+      return err.fieldErrors
+        .map((e) => `${e.field}: ${e.message}`)
+        .join(" · ");
+    }
+    if (err.status === 401 || err.status === 403) {
+      return "เซสชันหมดอายุหรือไม่มีสิทธิ์บันทึก กรุณาเข้าสู่ระบบใหม่";
+    }
+    return err.detail || "บันทึกบทความไม่สำเร็จ";
+  }
+  return "บันทึกบทความไม่สำเร็จ กรุณาลองใหม่อีกครั้ง";
+}
+
 export function PostEditor({ post }: PostEditorProps) {
   const router = useRouter();
   const isEdit = Boolean(post);
@@ -47,10 +89,16 @@ export function PostEditor({ post }: PostEditorProps) {
   const [slug, setSlug] = useState(post?.slug ?? "");
   const [slugDirty, setSlugDirty] = useState(Boolean(post?.slug));
   const [excerpt, setExcerpt] = useState(post?.excerpt ?? "");
-  const [tags, setTags] = useState<string[]>(post?.tags ?? []);
+  const [tags, setTags] = useState<string[]>(() =>
+    post ? post.tags.map((t) => t.name) : [],
+  );
   const [coverImage, setCoverImage] = useState(post?.coverImage ?? "");
   const [markdown, setMarkdown] = useState(post?.markdown ?? post?.content ?? "");
   const [tab, setTab] = useState<"write" | "preview">("write");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const status: PostStatus = post?.status ?? "draft";
 
   function onTitleChange(value: string) {
@@ -67,17 +115,21 @@ export function PostEditor({ post }: PostEditorProps) {
     setTags((prev) => prev.filter((t) => t !== tag));
   }
 
-  function onCoverFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onCoverFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCoverImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
     e.target.value = "";
+    if (!file || uploading) return;
+
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const uploaded = await uploadCoverImage(file);
+      setCoverImage(uploaded.url);
+    } catch (err) {
+      setUploadError(formatUploadError(err));
+    } finally {
+      setUploading(false);
+    }
   }
 
   function build(nextStatus: PostStatus): PostInput {
@@ -92,15 +144,22 @@ export function PostEditor({ post }: PostEditorProps) {
     };
   }
 
-  function save(nextStatus: PostStatus) {
-    if (!title.trim()) return;
-    const input = build(nextStatus);
-    if (isEdit && post) {
-      updatePost(post.id, input);
-    } else {
-      createPost(input);
+  async function save(nextStatus: PostStatus) {
+    if (!title.trim() || saving || uploading) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const input = build(nextStatus);
+      if (isEdit && post) {
+        await updatePost(post.id, input);
+      } else {
+        await createPost(input);
+      }
+      router.push("/admin");
+    } catch (err) {
+      setSaveError(formatSaveError(err));
+      setSaving(false);
     }
-    router.push("/admin");
   }
 
   const inputClass =
@@ -217,23 +276,43 @@ export function PostEditor({ post }: PostEditorProps) {
               {coverImage.trim() && (
                 <button
                   type="button"
-                  onClick={() => setCoverImage("")}
-                  className="text-xs text-[#2E2926]/55 dark:text-[#F5F3F2]/55 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] transition-colors cursor-pointer"
+                  onClick={() => {
+                    setCoverImage("");
+                    setUploadError(null);
+                  }}
+                  disabled={uploading}
+                  className="text-xs text-[#2E2926]/55 dark:text-[#F5F3F2]/55 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   ลบรูป
                 </button>
               )}
             </div>
-            <label className="flex items-center justify-center gap-2 w-full rounded-lg border border-dashed border-[#2E2926]/20 dark:border-[#F5F3F2]/20 bg-white dark:bg-[#211E1B] px-3.5 py-4 text-sm text-[#2E2926]/70 dark:text-[#F5F3F2]/70 hover:border-[#2E2926]/50 dark:hover:border-[#F5F3F2]/50 focus-within:border-[#2E2926]/50 dark:focus-within:border-[#F5F3F2]/50 transition-colors cursor-pointer">
+            <label
+              className={`flex items-center justify-center gap-2 w-full rounded-lg border border-dashed border-[#2E2926]/20 dark:border-[#F5F3F2]/20 bg-white dark:bg-[#211E1B] px-3.5 py-4 text-sm text-[#2E2926]/70 dark:text-[#F5F3F2]/70 hover:border-[#2E2926]/50 dark:hover:border-[#F5F3F2]/50 focus-within:border-[#2E2926]/50 dark:focus-within:border-[#F5F3F2]/50 transition-colors ${
+                uploading ? "opacity-50 pointer-events-none" : "cursor-pointer"
+              }`}
+            >
               <Upload size={15} className="text-[#2E2926]/50 dark:text-[#F5F3F2]/50" />
-              <span>{coverImage.trim() ? "เปลี่ยนรูปปก" : "อัปโหลดรูปปก"}</span>
+              <span>
+                {uploading
+                  ? "กำลังอัปโหลด..."
+                  : coverImage.trim()
+                    ? "เปลี่ยนรูปปก"
+                    : "อัปโหลดรูปปก"}
+              </span>
               <input
                 type="file"
-                accept="image/*"
-                onChange={onCoverFileChange}
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                disabled={uploading}
+                onChange={(e) => void onCoverFileChange(e)}
                 className="sr-only"
               />
             </label>
+            {uploadError && (
+              <p role="alert" className="text-xs text-red-500">
+                {uploadError}
+              </p>
+            )}
             {coverImage.trim() && (
               <div className="relative mt-2 h-40 w-full rounded-lg overflow-hidden border border-black/6 dark:border-white/6">
                 <Image
@@ -295,6 +374,12 @@ export function PostEditor({ post }: PostEditorProps) {
           </div>
         </div>
 
+        {saveError && (
+          <p role="alert" className="mt-5 text-xs text-red-500">
+            {saveError}
+          </p>
+        )}
+
         {/* Actions */}
         <div className="flex items-center justify-between gap-3 mt-8 pt-6 border-t border-[#2E2926]/8 dark:border-[#F5F3F2]/8">
           <span className="text-xs text-[#2E2926]/45 dark:text-[#F5F3F2]/45">
@@ -302,18 +387,18 @@ export function PostEditor({ post }: PostEditorProps) {
           </span>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => save("draft")}
-              disabled={!title.trim()}
+              onClick={() => void save("draft")}
+              disabled={!title.trim() || saving || uploading}
               className="h-10 px-4 rounded-full text-sm text-[#2E2926]/70 dark:text-[#F5F3F2]/70 border border-[#2E2926]/15 dark:border-[#F5F3F2]/15 hover:border-[#2E2926]/40 dark:hover:border-[#F5F3F2]/40 disabled:opacity-40 disabled:pointer-events-none transition-all"
             >
-              บันทึกฉบับร่าง
+              {saving ? "กำลังบันทึก..." : "บันทึกฉบับร่าง"}
             </button>
             <button
-              onClick={() => save("published")}
-              disabled={!title.trim()}
+              onClick={() => void save("published")}
+              disabled={!title.trim() || saving || uploading}
               className="h-10 px-5 rounded-full text-sm font-medium text-white dark:text-[#2E2926] bg-[#2E2926] dark:bg-[#F5F3F2] hover:opacity-90 active:translate-y-px disabled:opacity-40 disabled:pointer-events-none transition-all"
             >
-              เผยแพร่
+              {saving ? "กำลังบันทึก..." : "เผยแพร่"}
             </button>
           </div>
         </div>

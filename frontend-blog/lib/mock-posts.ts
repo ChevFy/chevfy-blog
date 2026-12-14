@@ -1,12 +1,21 @@
-import type { Post } from "@/components/PostCard";
+export interface MockPost {
+  id: string;
+  title: string;
+  excerpt: string;
+  slug: string;
+  publishedAt: string;
+  tags: string[];
+  coverImage: string | null;
+}
 
-export interface PostDetail extends Post {
+export interface MockPostDetail extends MockPost {
   content: string; // markdown-like HTML string
   readingTime: number; // minutes
 }
 
+// Seed fixtures used by scripts/seed.ts only.
 // Unsplash images — free, no auth needed. Each URL pinned to exact photo ID.
-export const MOCK_POSTS: Post[] = [
+export const MOCK_POSTS: MockPost[] = [
   {
     id: "1",
     title: "เริ่มต้นกับ Next.js 15 App Router อย่างถูกต้อง",
@@ -110,8 +119,8 @@ export const MOCK_POSTS: Post[] = [
 
 export const ALL_TAGS = [...new Set(MOCK_POSTS.flatMap((p) => p.tags))].sort();
 
-// Full content for 2 posts — others redirect to 404 (not yet written)
-export const POST_DETAILS: Record<string, PostDetail> = {
+// Full content for 2 posts — others derive placeholder markdown in scripts/seed.ts
+export const POST_DETAILS: Record<string, MockPostDetail> = {
   "getting-started-nextjs-15": {
     ...MOCK_POSTS[0],
     readingTime: 8,

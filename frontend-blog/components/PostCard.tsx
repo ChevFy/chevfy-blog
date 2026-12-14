@@ -1,15 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
+import type { Post, Tag } from "@/lib/api/mappers";
 
-export interface Post {
-  id: string;
-  title: string;
-  excerpt: string;
-  slug: string;
-  publishedAt: string;
-  tags: string[];
-  coverImage: string | null;
-}
+export type { Post, Tag };
 
 const COVER_COLORS = [
   "bg-[#EDE8E3] dark:bg-[#2A2522]",
@@ -37,10 +30,7 @@ export function PostCard({ post, index }: PostCardProps) {
   const coverClass = COVER_COLORS[index % COVER_COLORS.length];
 
   return (
-    <Link
-      href={`/blog/${post.slug}`}
-      className="group flex flex-col rounded-2xl overflow-hidden border border-black/6 dark:border-white/6 bg-white dark:bg-[#211E1B] hover:shadow-[0_8px_32px_rgba(46,41,38,0.10)] dark:hover:shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all duration-500 hover:-translate-y-0.5"
-    >
+    <article className="relative group flex flex-col rounded-2xl overflow-hidden border border-black/6 dark:border-white/6 bg-white dark:bg-[#211E1B] hover:shadow-[0_8px_32px_rgba(46,41,38,0.10)] dark:hover:shadow-[0_8px_32px_rgba(0,0,0,0.4)] transition-all duration-500 hover:-translate-y-0.5">
       {/* Cover */}
       <div className={`relative h-44 w-full overflow-hidden ${!post.coverImage ? coverClass : ""}`}>
         {post.coverImage ? (
@@ -59,20 +49,26 @@ export function PostCard({ post, index }: PostCardProps) {
       {/* Body */}
       <div className="flex flex-col flex-1 p-5 gap-3">
         {post.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="relative z-10 flex flex-wrap gap-1.5">
             {post.tags.slice(0, 3).map((tag) => (
-              <span
-                key={tag}
-                className="text-[11px] font-medium text-[#2E2926]/60 dark:text-[#F5F3F2]/60 border border-[#2E2926]/12 dark:border-[#F5F3F2]/12 rounded-full px-2.5 py-0.5"
+              <Link
+                key={tag.id}
+                href={`/blog?tag=${encodeURIComponent(tag.slug)}`}
+                className="text-[11px] font-medium text-[#2E2926]/60 dark:text-[#F5F3F2]/60 border border-[#2E2926]/12 dark:border-[#F5F3F2]/12 rounded-full px-2.5 py-0.5 hover:border-[#2E2926]/40 dark:hover:border-[#F5F3F2]/40 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] transition-colors duration-200"
               >
-                {tag}
-              </span>
+                {tag.name}
+              </Link>
             ))}
           </div>
         )}
 
         <h2 className="font-bold text-base leading-snug text-[#2E2926] dark:text-[#F5F3F2] group-hover:opacity-80 transition-opacity duration-300 line-clamp-2">
-          {post.title}
+          <Link
+            href={`/blog/${post.slug}`}
+            className="after:absolute after:inset-0"
+          >
+            {post.title}
+          </Link>
         </h2>
 
         <p className="text-sm text-[#2E2926]/60 dark:text-[#F5F3F2]/60 leading-relaxed line-clamp-2 flex-1">
@@ -91,6 +87,6 @@ export function PostCard({ post, index }: PostCardProps) {
           </span>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
