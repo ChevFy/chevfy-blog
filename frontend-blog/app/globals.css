@@ -162,6 +162,28 @@
   }
 }
 
+/* Share-as-Story toast — slide+fade (§3). translate baked around the
+   -translate-x-1/2 centering so the X offset is preserved. */
+@keyframes shareToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+/* Reduced-motion: fade only, no vertical translate. */
+@keyframes shareToastFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -183,6 +205,17 @@
 :is(.dark *) .prose-blog {
   color: #F5F3F2;
 }
+.prose-blog h1 {
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-weight: 700;
+  margin-top: 2.75rem;
+  margin-bottom: 1rem;
+  color: #2E2926;
+  line-height: 1.25;
+}
+:is(.dark *) .prose-blog h1 {
+  color: #F5F3F2;
+}
 .prose-blog h2 {
   font-size: clamp(1.2rem, 2.5vw, 1.5rem);
   font-weight: 700;
@@ -192,6 +225,27 @@
   line-height: 1.3;
 }
 :is(.dark *) .prose-blog h2 {
+  color: #F5F3F2;
+}
+.prose-blog h3 {
+  font-size: clamp(1.05rem, 2vw, 1.2rem);
+  font-weight: 600;
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+  color: #2E2926;
+  line-height: 1.35;
+}
+:is(.dark *) .prose-blog h3 {
+  color: #F5F3F2;
+}
+.prose-blog h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.4rem;
+  color: #2E2926;
+}
+:is(.dark *) .prose-blog h4 {
   color: #F5F3F2;
 }
 .prose-blog p {

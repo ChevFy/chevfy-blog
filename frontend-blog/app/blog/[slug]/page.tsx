@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { ShareStoryButton } from "@/components/ShareStoryButton";
 import { mapPostDetail, mapPostListItem } from "@/lib/api/mappers";
 import {
   safeGetPublishedPostBySlug,
@@ -107,10 +108,19 @@ export default async function PostPage({ params }: Props) {
               {post.title}
             </h1>
 
-            <div className="flex items-center gap-4 text-xs text-[#2E2926]/40 dark:text-[#F5F3F2]/40">
+            <div className="flex flex-wrap items-center gap-4 text-xs text-[#2E2926]/40 dark:text-[#F5F3F2]/40">
               <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
               <span>·</span>
               <span>อ่าน {post.readingTime} นาที</span>
+              <div className="ml-auto">
+                <ShareStoryButton
+                  title={post.title}
+                  excerpt={post.excerpt}
+                  coverImage={post.coverImage}
+                  tags={post.tags}
+                  slug={post.slug}
+                />
+              </div>
             </div>
           </header>
 
@@ -118,7 +128,10 @@ export default async function PostPage({ params }: Props) {
           <div
             className="
               mt-10 leading-[1.85] text-[#2E2926]/80 dark:text-[#F5F3F2]/75
+              [&_h1]:text-[clamp(1.6rem,4vw,2.1rem)] [&_h1]:font-bold [&_h1]:text-[#2E2926] [&_h1]:dark:text-[#F5F3F2] [&_h1]:mt-11 [&_h1]:mb-4 [&_h1]:leading-tight
               [&_h2]:text-[clamp(1.2rem,2.5vw,1.45rem)] [&_h2]:font-bold [&_h2]:text-[#2E2926] [&_h2]:dark:text-[#F5F3F2] [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:leading-snug
+              [&_h3]:text-[clamp(1.05rem,2vw,1.2rem)] [&_h3]:font-semibold [&_h3]:text-[#2E2926] [&_h3]:dark:text-[#F5F3F2] [&_h3]:mt-8 [&_h3]:mb-2 [&_h3]:leading-snug
+              [&_h4]:text-base [&_h4]:font-semibold [&_h4]:text-[#2E2926] [&_h4]:dark:text-[#F5F3F2] [&_h4]:mt-6 [&_h4]:mb-2
               [&_p]:mb-5
               [&_pre]:bg-[#1A1816] [&_pre]:dark:bg-[#0F0D0C] [&_pre]:rounded-xl [&_pre]:px-5 [&_pre]:py-4 [&_pre]:overflow-x-auto [&_pre]:my-5 [&_pre]:text-sm [&_pre]:leading-relaxed [&_pre]:border [&_pre]:border-white/8
               [&_pre>code]:bg-transparent [&_pre>code]:text-[#F5F3F2] [&_pre>code]:p-0 [&_pre>code]:rounded-none [&_pre>code]:font-mono

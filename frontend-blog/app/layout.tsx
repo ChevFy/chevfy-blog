@@ -1,23 +1,6 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, IBM_Plex_Sans_Thai_Looped } from "next/font/google";
+import { geistSans, geistMono, ibmPlexThaiLooped } from "@/lib/fonts";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const ibmPlexThaiLooped = IBM_Plex_Sans_Thai_Looped({
-  variable: "--font-thai",
-  subsets: ["thai"],
-  weight: ["100", "200", "300", "400", "500", "600", "700"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Create Next App",
