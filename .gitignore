@@ -12,3 +12,6 @@
 .open-next/
 .wrangler/
 .dev.vars
+
+# Force Cloudflare to use `npm install` (not `npm ci`) — lock drift workaround
+frontend-blog/package-lock.json
