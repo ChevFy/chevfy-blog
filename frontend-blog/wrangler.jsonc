@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chevfy-blog",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Self-reference service binding for OpenNext caching/revalidation
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "chevfy-blog"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BLOG_R2",
+      "bucket_name": "chevfy-blog-images"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      // OpenNext incremental cache (ISR) — replace with real ID from `wrangler kv namespace create`
+      "binding": "NEXT_INC_CACHE_KV",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ],
+  "vars": {
+    "ADMIN_EMAIL": "you@example.com",
+    "CF_R2_PUBLIC_URL": "https://images.example.com",
+    "MAX_UPLOAD_BYTES": "5242880"
+  },
+  "triggers": {
+    // Weekly Supabase keep-warm
+    "crons": ["0 0 * * 0"]
+  }
+}
