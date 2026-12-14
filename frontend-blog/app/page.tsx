@@ -47,14 +47,14 @@ export default async function HomePage() {
               className="text-[clamp(2.5rem,6vw,4.5rem)] font-black leading-[1.1] tracking-tight text-[#2E2926] dark:text-[#F5F3F2] max-w-2xl"
               style={{ animationDelay: "0ms" }}
             >
-              เขียนไว้
+              แบ่งปัน
               <br />
-              เพื่อไม่ให้ลืม
+              สิ่งที่เรียนรู้
             </h1>
 
             {/* Subheading */}
             <p className="mt-5 text-base text-[#2E2926]/60 dark:text-[#F5F3F2]/60 max-w-md leading-relaxed">
-              บันทึกสิ่งที่เรียนรู้เกี่ยวกับ programming, web dev, และเทคโนโลยีที่ใช้งานจริง — เขียนให้ตัวเองอ่าน ใครอ่านได้ก็ดี
+              พื้นที่เล่าเรื่องความรู้และมุมมอง ทั้ง programming, เทคโนโลยี, ไลฟ์สไตล์ และความคิดที่อยากส่งต่อ เผื่อเป็นประโยชน์กับใครสักคน
             </p>
 
             {/* CTA */}

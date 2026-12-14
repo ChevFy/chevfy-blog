@@ -12,7 +12,7 @@ export const revalidate = 3600;
 
 export const metadata = {
   title: "บทความ — chevfy",
-  description: "บันทึกสิ่งที่เรียนรู้เกี่ยวกับ programming, web dev, และเทคโนโลยีที่ใช้งานจริง",
+  description: "แบ่งปันความรู้และมุมมองเรื่อง programming, เทคโนโลยี, ไลฟ์สไตล์ และความคิดที่อยากส่งต่อ",
 };
 
 export default async function BlogPage() {
@@ -36,7 +36,7 @@ export default async function BlogPage() {
             บทความทั้งหมด
           </h1>
           <p className="mt-3 text-base text-[#2E2926]/60 dark:text-[#F5F3F2]/60 max-w-md leading-relaxed">
-            เขียนเพื่อตัวเอง บันทึกสิ่งที่เรียนรู้ และสิ่งที่ไม่อยากลืม
+            แบ่งปันสิ่งที่เรียนรู้ และมุมมองที่อยากส่งต่อ
           </p>
         </section>
 

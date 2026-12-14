@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Upload, X } from "lucide-react";
+import { ArrowLeft, Upload } from "lucide-react";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { markdownToHtml } from "@/lib/markdown";
 import {
@@ -18,23 +18,9 @@ import {
   type PostStatus,
 } from "@/lib/admin-store";
 
-const AVAILABLE_TAGS = [
-  "Next.js",
-  "React",
-  "Web Dev",
-  "TypeScript",
-  "Programming",
-  "CSS",
-  "Design",
-  "Tailwind",
-  "Python",
-  "FastAPI",
-  "Docker",
-  "Cloud",
-  "Cloudflare",
-  "Git",
-  "DevOps",
-] as const;
+// Broad categories — one per post (single-select). English labels; the slug
+// is derived server-side (programming/lifestyle/psychology/other).
+const CATEGORIES = ["Programming", "Lifestyle", "Psychology", "Other"] as const;
 
 interface PostEditorProps {
   /** Existing post for edit mode; omit for a new post. */
@@ -104,15 +90,6 @@ export function PostEditor({ post }: PostEditorProps) {
   function onTitleChange(value: string) {
     setTitle(value);
     if (!slugDirty) setSlug(slugify(value));
-  }
-
-  function onAddTag(tag: string) {
-    if (!tag || tags.includes(tag)) return;
-    setTags((prev) => [...prev, tag]);
-  }
-
-  function onRemoveTag(tag: string) {
-    setTags((prev) => prev.filter((t) => t !== tag));
   }
 
   async function onCoverFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -229,44 +206,24 @@ export function PostEditor({ post }: PostEditorProps) {
             />
           </label>
 
-          {/* Tags */}
+          {/* Category — one per post */}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="post-tags" className={labelClass}>
-              แท็ก
+            <label htmlFor="post-category" className={labelClass}>
+              หมวดหมู่
             </label>
             <select
-              id="post-tags"
-              value=""
-              onChange={(e) => onAddTag(e.target.value)}
+              id="post-category"
+              value={tags[0] ?? ""}
+              onChange={(e) => setTags(e.target.value ? [e.target.value] : [])}
               className={inputClass}
             >
-              <option value="">เลือกแท็ก...</option>
-              {AVAILABLE_TAGS.map((tag) => (
-                <option key={tag} value={tag} disabled={tags.includes(tag)}>
-                  {tag}
+              <option value="">เลือกหมวดหมู่...</option>
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
                 </option>
               ))}
             </select>
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#2E2926]/15 dark:border-[#F5F3F2]/15 bg-white dark:bg-[#211E1B] px-2.5 py-1 text-xs font-medium text-[#2E2926] dark:text-[#F5F3F2]"
-                  >
-                    {tag}
-                    <button
-                      type="button"
-                      onClick={() => onRemoveTag(tag)}
-                      aria-label={`ลบแท็ก ${tag}`}
-                      className="text-[#2E2926]/45 dark:text-[#F5F3F2]/45 hover:text-[#2E2926] dark:hover:text-[#F5F3F2] transition-colors cursor-pointer"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* Cover image */}
