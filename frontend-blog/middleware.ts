@@ -1,24 +1,11 @@
-import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { updateSession } from "@/lib/supabase/middleware";
 
-// Protect every /admin/* route except the login page. Mirrors PLAN.md auth
-// flow step 4: redirect to /admin/login when no auth cookie is present.
-const AUTH_COOKIE = "admin_token";
-
-export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
-
-  if (pathname === "/admin/login") return NextResponse.next();
-
-  const token = req.cookies.get(AUTH_COOKIE)?.value;
-  if (!token) {
-    const url = req.nextUrl.clone();
-    url.pathname = "/admin/login";
-    url.searchParams.set("from", pathname);
-    return NextResponse.redirect(url);
-  }
-
-  return NextResponse.next();
+// Keep filename middleware.ts (proxy rename deferred per API_CONTRACT.md).
+// Refreshes Supabase session cookies and redirects unauthenticated /admin/*
+// requests to /admin/login (UX only; real boundary is requireAdmin()).
+export async function middleware(request: NextRequest) {
+  return updateSession(request);
 }
 
 export const config = {
