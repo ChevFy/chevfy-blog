@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [
   { protocol: "https", hostname: "images.unsplash.com" },
+  // R2 public image host. Static entry so next/image whitelists it even when
+  // CF_R2_PUBLIC_URL is unset at build time (next build reads .env, not wrangler vars).
+  { protocol: "https", hostname: "cdn.chevfy.com" },
 ];
 
 if (process.env.CF_R2_PUBLIC_URL) {
