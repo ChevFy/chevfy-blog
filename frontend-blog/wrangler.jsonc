@@ -23,8 +23,14 @@
   ],
   "kv_namespaces": [
     {
-      // OpenNext incremental cache (ISR) — replace with real ID from `wrangler kv namespace create`
+      // OpenNext incremental cache (ISR)
       "binding": "NEXT_INC_CACHE_KV",
+      "id": "30df843102024fed8d6f7ceab77fbb78"
+    },
+    {
+      // OpenNext tag cache — backs on-demand revalidatePath/revalidateTag.
+      // Shares the same namespace as the inc cache (OpenNext prefixes keys).
+      "binding": "NEXT_TAG_CACHE_KV",
       "id": "30df843102024fed8d6f7ceab77fbb78"
     }
   ],
