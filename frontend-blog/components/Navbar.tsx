@@ -74,9 +74,15 @@ export function Navbar() {
         {/* Logo */}
         <Link
           href="/"
-          className="flex items-center group"
+          className="flex items-center gap-2 group"
           aria-label="chevfy — กลับหน้าหลัก"
         >
+          <div className="w-6 h-6 grid grid-cols-2 gap-0.5 transition-transform duration-300 group-hover:rotate-12">
+            <div className="rounded-sm bg-blue-400" />
+            <div className="rounded-sm bg-yellow-400" />
+            <div className="rounded-sm bg-green-400" />
+            <div className="rounded-sm bg-orange-400" />
+          </div>
           <span className="font-bold text-sm text-[#2E2926] dark:text-[#F5F3F2] tracking-tight">
             chevfy
           </span>
