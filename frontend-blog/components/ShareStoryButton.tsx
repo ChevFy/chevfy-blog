@@ -235,7 +235,12 @@ function StoryCard({ title, excerpt, tagName, coverDataUrl }: StoryCardProps) {
 // ── Cover → data URL (§5.3). null on any failure → caller falls back to B. ────
 async function coverToDataUrl(url: string): Promise<string | null> {
   try {
-    const res = await fetch(url, { mode: "cors" });
+    // Cache-bust the request. Cloudflare's edge caches the R2 object and does
+    // not vary on Origin, so a cached copy populated by a non-CORS request lacks
+    // Access-Control-Allow-Origin — blocking this cross-origin fetch. A unique
+    // query param forces a cache MISS, which returns the CORS header.
+    const bust = `${url}${url.includes("?") ? "&" : "?"}cors=${Date.now()}`;
+    const res = await fetch(bust, { mode: "cors", cache: "no-store" });
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise<string | null>((resolve) => {
