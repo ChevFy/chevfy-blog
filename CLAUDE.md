@@ -112,7 +112,7 @@ Lives under `app/admin/*`. Backed by the live API + Supabase Auth.
 
 The API is Next.js **route handlers** under `app/api/*` on Cloudflare Workers — no separate service. `PLAN.md` is the architecture spec; `frontend-blog/API_CONTRACT.md` is the implemented contract (routes, request/response types, status codes, error envelopes, helper signatures, field map).
 
-**DB layer:** `lib/db/schema.ts` — Drizzle `pgTable` defs (`post_status` enum, `posts`/`tags`/`post_tags`, `ck_posts_status_published_at`, unique slug, cascade FKs, indexes). **No `admin` table** — Supabase Auth owns users. `lib/db/client.ts` — lazy `postgres-js` client with **`prepare: false`** (required for the Supavisor transaction-mode pooler, `DATABASE_URL`, port 6543); `drizzle.config.ts` uses **`DIRECT_URL`** (port 5432) for DDL (the pooler can't migrate). `drizzle/` holds the generated migration.
+**DB layer:** `lib/db/schema.ts` — Drizzle `pgTable` defs (`post_status` enum, `posts`/`tags`/`post_tags`, `ck_posts_status_published_at`, unique slug, cascade FKs, indexes). **No `admin` table** — Supabase Auth owns users. `lib/db/client.ts` — lazy `postgres-js` client, **shared per request on Workers and per process in Node** (never one per query: that leaks connections until Postgres returns `53300`; never across Workers requests: the socket is dead), with **`prepare: false`** (required for the Supavisor transaction-mode pooler, `DATABASE_URL`, port 6543); `drizzle.config.ts` uses **`DIRECT_URL`** (port 5432) for DDL (the pooler can't migrate). `drizzle/` holds the generated migration.
 
 **Route handlers** (all `runtime = "nodejs"`): public `/api/posts`, `/api/posts/[slug]`, `/api/tags`, `/api/tags/[slug]/posts`; admin (gated) `/api/admin/posts` (+ `[id]`, `[id]/publish`, `[id]/unpublish`), `/api/admin/upload`; `/api/health`. Shared logic in `lib/api/` (`types`, `validation`, `posts-data`), `lib/slug.ts`, `lib/reading-time.ts`, `lib/upload/validate.ts`, `lib/auth/admin-gate.ts`, `lib/supabase/*`.
 
@@ -125,3 +125,8 @@ The API is Next.js **route handlers** under `app/api/*` on Cloudflare Workers �
 ## Agents
 
 `.claude/agents/` holds the frontend pipeline (`requirement-analyst`, `ux-ui-designer`, `frontend-programmer`, `debugger`, `qa-tester`, `reviewer`) and the backend pipeline (`backend-requirement-analyst`, `api-designer`, `backend-developer`, `backend-debugger`, `backend-qa`, `backend-reviewer`). Each is wired to its workflow skills and this project's constraints; `ux-ui-designer` also uses the awwwards MCP. Newly added agent files register as spawnable types only after a Claude Code restart.
+
+## Work log
+
+- 2026-12-31: Fixed 500s / false 404s in `npm run dev` caused by `getDb()` opening a new connection on every query until Supabase ran out of slots. Client is now scoped per request (Workers) or per process (Node); covered by `tests/unit/db-client.test.ts`.
+- 2026-12-31: Creating a post on production failed with `write CONNECTION_CLOSED` from the Supabase pooler. A client shared across Worker requests reproduces this error in local wrangler; the deployed build probably already used one client per query, so its exact trigger is unconfirmed. Both are replaced by one client per request in `lib/db/client.ts`, with `fetch_types: false` (no second connection) and `serverExternalPackages: ["postgres"]` (`workerd` build; does not fix it alone). Never use `db` inside a `db.transaction()` callback: with `max: 1` it deadlocks. Confirm on production by saving several posts in a row.

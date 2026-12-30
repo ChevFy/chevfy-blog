@@ -25,6 +25,9 @@ if (process.env.CF_R2_PUBLIC_URL) {
 }
 
 const nextConfig: NextConfig = {
+  // Keep postgres external so OpenNext bundles its `workerd` build (Cloudflare
+  // sockets) instead of the Node one. https://opennext.js.org/cloudflare/howtos/workerd
+  serverExternalPackages: ["postgres"],
   images: {
     remotePatterns,
   },
